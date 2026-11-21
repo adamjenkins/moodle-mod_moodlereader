@@ -1,5 +1,18 @@
 # Changelog — mod_moodlereader
 
+## [0.1.5] - 2026-11-21
+
+### Changed
+
+- `quiz/heartbeat.php` and `sebcheck.php` (`AJAX_SCRIPT` endpoints) are replaced by the external functions
+  `mod_moodlereader_quiz_heartbeat` (`classes/external/quiz_heartbeat.php`) and
+  `mod_moodlereader_check_seb_keys` (`classes/external/check_seb_keys.php`), declared in the new
+  `db/services.php` with `ajax => true`. Same checks as before: `validate_context()` on the activity, the
+  `viewbooks` capability, and for the heartbeat `require_quiz_taker()` and the student's own Moodle-drawn
+  attempt. AMD `quizrender` and `sebcheck` call them through `core/ajax`; the `heartbeaturl`, `checkurl`
+  and `sesskey` init values are gone (GitHub issue #5).
+- Version 2026112100, release 0.1.5.
+
 ## [0.1.4] - 2026-11-13
 
 ### Added
