@@ -16,14 +16,17 @@
 /**
  * Inside Safe Exam Browser versions that send no key headers, check the keys from SEB's JS API.
  *
- * The page asks sebcheck.php to compare the hashes SEB made for this URL; when they match, the quiz is
- * open for this session and the page reloads into it. Modelled on core's quizaccess_seb/validate_quiz_access.
+ * The page asks the mod_moodlereader_check_seb_keys service to compare the hashes SEB made for this URL;
+ * when they match, the quiz is open for this session and the page reloads into it.
+ * Modelled on core's quizaccess_seb/validate_quiz_access.
  *
  * @module     mod_moodlereader/sebcheck
  * @copyright  2021 Catalyst IT
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import Ajax from 'core/ajax';
 
 /**
  * Whether SEB has not computed a key yet (its empty value is ':').
@@ -36,22 +39,22 @@ const isEmpty = (key) => !key || key === ':';
 /**
  * Send the keys; reload into the quiz when they match.
  *
- * @param {Object} config cmid, checkurl, sesskey.
+ * @param {Object} config cmid.
  * @returns {Promise<void>}
  */
 const check = async(config) => {
     const security = window.SafeExamBrowser.security;
-    const body = new URLSearchParams({
-        cmid: config.cmid,
-        sesskey: config.sesskey,
-        url: window.location.href,
-        configkey: isEmpty(security.configKey) ? '' : security.configKey,
-        browserexamkey: isEmpty(security.browserExamKey) ? '' : security.browserExamKey,
-    });
     const status = document.querySelector('[data-region="mr-sebchecking"]');
     try {
-        const response = await fetch(config.checkurl, {method: 'POST', body: body, credentials: 'same-origin'});
-        const data = response.ok ? await response.json() : {};
+        const data = await Ajax.call([{
+            methodname: 'mod_moodlereader_check_seb_keys',
+            args: {
+                cmid: config.cmid,
+                url: window.location.href,
+                configkey: isEmpty(security.configKey) ? '' : security.configKey,
+                browserexamkey: isEmpty(security.browserExamKey) ? '' : security.browserExamKey,
+            },
+        }])[0];
         if (data.allowed) {
             // A GET of the same page, so a blocked answer post is not sent again.
             window.location.replace(window.location.href);
@@ -68,7 +71,7 @@ const check = async(config) => {
 /**
  * Start the check when the page runs inside SEB with its JS API.
  *
- * @param {Object} config cmid, checkurl, sesskey.
+ * @param {Object} config cmid.
  * @returns {void}
  */
 export const init = (config) => {

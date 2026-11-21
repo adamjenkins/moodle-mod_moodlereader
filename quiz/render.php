@@ -200,9 +200,7 @@ foreach ($item['choices'] as $i => $choice) {
 $PAGE->requires->js_call_amd('mod_moodlereader/quizrender', 'init', [[
     'timeleft' => $timeleft,
     'heartbeat' => quizsession::HEARTBEAT,
-    'heartbeaturl' => (new moodle_url('/mod/moodlereader/quiz/heartbeat.php'))->out(false),
     'attemptid' => (int) $attempt->id,
-    'sesskey' => sesskey(),
 ]]);
 
 echo $OUTPUT->header();

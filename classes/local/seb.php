@@ -391,7 +391,7 @@ class seb {
      * Whether the current request may reach the activity's quizzes.
      *
      * The headers of this request are checked first; failing that, a check already passed in this session
-     * through SEB's JS API (sebcheck.php), as core does for SEB versions that do not send headers.
+     * through SEB's JS API (the mod_moodlereader_check_seb_keys service), as core does for SEB versions that do not send headers.
      *
      * @param reader $reader
      * @return bool
@@ -456,8 +456,6 @@ class seb {
         $PAGE->set_cacheable(false);
         $PAGE->requires->js_call_amd('mod_moodlereader/sebcheck', 'init', [[
             'cmid' => $cmid,
-            'checkurl' => (new moodle_url('/mod/moodlereader/sebcheck.php'))->out(false),
-            'sesskey' => sesskey(),
         ]]);
         echo $OUTPUT->header();
         echo $OUTPUT->render_from_template('mod_moodlereader/seb_required', self::export_required($reader, $rule));

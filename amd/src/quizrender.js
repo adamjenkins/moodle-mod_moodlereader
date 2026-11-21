@@ -16,7 +16,7 @@
 /**
  * One question of a Moodle-drawn book quiz: the countdown, the heartbeat, and ordering by buttons.
  *
- * The countdown only shows the time; the server keeps the clock (quiz/heartbeat.php tells it the page is
+ * The countdown only shows the time; the server keeps the clock (mod_moodlereader_quiz_heartbeat tells it the page is
  * still open and answers with the true time left). When the student moves on, the countdown stops and
  * "Loading the next question…" shows until the next page arrives, which is the pause the clock makes
  * while mreader.org answers. At zero the form is sent with what has been chosen so far.
@@ -26,6 +26,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Ajax from 'core/ajax';
 import {getString} from 'core/str';
 
 /**
@@ -46,13 +47,11 @@ const format = (seconds) => {
  * @returns {Promise<number|null>}
  */
 const beat = async(config) => {
-    const body = new URLSearchParams({attempt: config.attemptid, sesskey: config.sesskey});
     try {
-        const response = await fetch(config.heartbeaturl, {method: 'POST', body: body, credentials: 'same-origin'});
-        if (!response.ok) {
-            return null;
-        }
-        const data = await response.json();
+        const data = await Ajax.call([{
+            methodname: 'mod_moodlereader_quiz_heartbeat',
+            args: {attemptid: config.attemptid},
+        }])[0];
         return typeof data.timeleft === 'number' ? data.timeleft : null;
     } catch (e) {
         // A missed beat is retried by the next one; the server counts only up to the last one that arrived.
@@ -99,7 +98,7 @@ const initOrdering = (form) => {
 /**
  * Start the page.
  *
- * @param {Object} config timeleft, heartbeat (seconds), heartbeaturl, attemptid, sesskey.
+ * @param {Object} config timeleft, heartbeat (seconds), attemptid.
  * @returns {void}
  */
 export const init = (config) => {
