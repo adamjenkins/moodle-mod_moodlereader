@@ -27,9 +27,23 @@ quizzes in 2018).
 
 Site administration → Plugins → Activity modules → Moodle Reader → **mreader.org
 connection**. A site administrator fills in the institution and a contact, sees exactly
-what will be sent, and presses **Send request**. An mreader.org administrator reviews the
-request and approves or declines it; the page (and an email to the site administrators)
-shows the outcome. Until the site is approved, students see the books but no quiz button.
+what will be sent, and presses **Send request**. mreader.org is free for schools and
+universities; it is not available to individuals.
+
+1. mreader.org first checks the request automatically: within about an hour it calls this
+   site's `mod/moodlereader/siteproof.php`, which answers with a signature only this site's
+   credential can make. That needs the site to be reachable from the internet over https
+   (not in maintenance mode, not behind a password or an address allowlist). If every try
+   fails, mreader.org does not keep the request, and the connection page says so and offers
+   a new request.
+2. A site that cannot be reached from the internet (an intranet Moodle, for example) asks
+   mreader.org for an **invitation code** first and enters it in the request form. A request
+   with a valid code goes straight to review, whatever the automatic check finds.
+3. An mreader.org administrator confirms that the school exists and approves or declines the
+   request; the page (and an email to the site administrators) shows the outcome.
+
+Every refusal of a request (a used or expired code, too many requests, invalid details) gets
+the same reply from mreader.org, which the page shows as it is. Until the site is approved, students see the books but no quiz button.
 mreader.org can revoke a site's access at any time; the page then shows the reason.
 
 - The connection uses the mreader.org **API v2**: every request is signed with a
@@ -110,7 +124,7 @@ mreader.org can revoke a site's access at any time; the page then shows the reas
   read N words).
 - Full privacy provider, backup/restore, and events.
 
-Not yet ported from the legacy plugin: student import/export and view-as-student.
+Not yet ported from the legacy plugin: student import/export. (Teachers can see a student's reading page without logging in as them.)
 
 ## Moving from mod_reader
 

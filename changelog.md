@@ -1,5 +1,25 @@
 # Changelog — mod_moodlereader
 
+## [0.1.6] - 2026-11-23
+
+### Added
+
+- Optional `invitation_code` in the unsigned `POST /api/v2/site-requests` body, from a new
+  **Invitation code** field on the request form (`connection_request_form`, at most 64 characters, trimmed;
+  sent only when filled in). `connection::request()` takes it as a new `$invitationcode` parameter before
+  `$client`.
+- `connection::discarded()`: the state is `unknown` and the site was never approved, meaning mreader.org
+  dropped a request whose automatic `siteproof.php` check failed. The connection page then shows
+  `connintro_discarded` instead of `connintro_unknown`.
+
+### Changed
+
+- mreader.org now answers every refused site request with HTTP 403 `request_not_accepted`; the
+  `duplicate_request` (409) handling and the `connduplicate` string are removed.
+- `connintro_none` and `connintro_pending` describe the automatic check and the invitation code; README
+  "Connecting to mreader.org" likewise.
+- Version 2026112300, release 0.1.6.
+
 ## [0.1.5] - 2026-11-21
 
 ### Changed

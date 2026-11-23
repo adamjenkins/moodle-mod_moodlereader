@@ -59,6 +59,11 @@ class connection_request_form extends \moodleform {
         $mform->addElement('textarea', 'message', get_string('connmessage', 'mod_moodlereader'), ['rows' => 3, 'cols' => 60]);
         $mform->setType('message', PARAM_TEXT);
 
+        $mform->addElement('text', 'invitationcode', get_string('conninvitationcode', 'mod_moodlereader'), ['size' => 30]);
+        $mform->setType('invitationcode', PARAM_TEXT);
+        $mform->addRule('invitationcode', get_string('maximumchars', '', 64), 'maxlength', 64, 'client');
+        $mform->addHelpButton('invitationcode', 'conninvitationcode', 'mod_moodlereader');
+
         if (!empty($this->_customdata['haslegacy'])) {
             $mform->addElement('advcheckbox', 'claimlegacy', '', get_string('connclaimlegacy', 'mod_moodlereader'));
             $mform->setDefault('claimlegacy', 1);
@@ -96,6 +101,9 @@ class connection_request_form extends \moodleform {
         }
         if (!validate_email((string) ($data['contactemail'] ?? ''))) {
             $errors['contactemail'] = get_string('invalidemail');
+        }
+        if (\core_text::strlen(trim((string) ($data['invitationcode'] ?? ''))) > 64) {
+            $errors['invitationcode'] = get_string('maximumchars', '', 64);
         }
         return $errors;
     }

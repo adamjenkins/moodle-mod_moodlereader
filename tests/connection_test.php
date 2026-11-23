@@ -50,7 +50,7 @@ final class connection_test extends \advanced_testcase {
             'site_id' => '6f1c2a9e-3b7d-4c11-9a0e-5d2b8f4e7a10', 'secret' => self::SECRET,
             'state' => 'pending', 'request_ref' => 'MR-7K3Q',
         ]);
-        connection::request('Example School', 'A. Admin', 'admin@example.com', 'Hello', false, $client);
+        connection::request('Example School', 'A. Admin', 'admin@example.com', 'Hello', false, '', $client);
 
         $this->assertSame('pending', connection::state());
         $this->assertFalse(connection::allows_launch());
@@ -65,6 +65,58 @@ final class connection_test extends \advanced_testcase {
         sort($keys);
         $this->assertSame(['contact_email', 'contact_name', 'institution', 'message', 'moodle_release', 'plugin_release',
             'return_url', 'site_name', 'siteproof_url', 'wwwroot'], $keys);
+    }
+
+    /**
+     * An invitation code is sent trimmed; a refusal carries mreader.org's own message and stores nothing.
+     *
+     * @return void
+     */
+    public function test_request_with_invitation_code_and_refusal(): void {
+        $this->resetAfterTest();
+        $client = (new fake_client(null, '', ''))->queue('POST', '/site-requests', 201, [
+            'site_id' => 'site-2', 'secret' => self::SECRET, 'state' => 'pending', 'request_ref' => 'MR-8P2X',
+        ]);
+        connection::request('Example School', 'A. Admin', 'admin@example.com', '', false, '  ab12-cd34 ', $client);
+        $body = json_decode($client->requests[0]['body'], true);
+        $this->assertSame('ab12-cd34', $body['invitation_code']);
+        $this->assertArrayNotHasKey('message', $body);
+        $this->assertSame('pending', connection::state());
+
+        connection::forget();
+        $text = "Your request couldn't be accepted right now.";
+        $client = (new fake_client(null, '', ''))->queue('POST', '/site-requests', 403, [
+            'error' => ['code' => 'request_not_accepted', 'message' => $text],
+        ]);
+        try {
+            connection::request('Example School', 'A. Admin', 'admin@example.com', '', false, 'used-code', $client);
+            $this->fail('Expected an api_exception');
+        } catch (api_exception $e) {
+            $this->assertSame('request_not_accepted', $e->apicode);
+            $this->assertSame($text, $e->a->message);
+            $this->assertFalse($e->is_state_refusal());
+        }
+        $this->assertSame('', connection::state());
+        $this->assertFalse(get_config('mod_moodlereader', 'v2secret'));
+    }
+
+    /**
+     * A site that was approved and is later unknown was not discarded: its credential was withdrawn.
+     *
+     * @return void
+     */
+    public function test_unknown_after_approval_is_not_discarded(): void {
+        $this->resetAfterTest();
+        $this->set_pending();
+        set_config('v2approvedat', 1792900000, 'mod_moodlereader');
+        $client = (new fake_client(null, 'site-1', self::SECRET))->queue(
+            'GET',
+            '/site',
+            401,
+            ['error' => ['code' => 'unknown_site', 'message' => '']]
+        );
+        $this->assertSame('unknown', connection::refresh($client));
+        $this->assertFalse(connection::discarded());
     }
 
     /**
@@ -141,6 +193,8 @@ final class connection_test extends \advanced_testcase {
             ['error' => ['code' => 'unknown_site', 'message' => '']]
         );
         $this->assertSame('unknown', connection::refresh($client));
+        // Never approved: mreader.org dropped the request (its automatic check of siteproof.php failed).
+        $this->assertTrue(connection::discarded());
         connection::forget();
         $this->assertSame('', connection::state());
         $this->assertFalse(get_config('mod_moodlereader', 'v2secret'));

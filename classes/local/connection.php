@@ -126,6 +126,7 @@ class connection {
      * @param string $contactemail
      * @param string $message
      * @param bool $claimlegacy Ask mreader.org to link this site's mod_reader registration.
+     * @param string $invitationcode An invitation code from mreader.org, or '' for none.
      * @param client|null $client For tests.
      * @return void
      */
@@ -135,6 +136,7 @@ class connection {
         string $contactemail,
         string $message,
         bool $claimlegacy,
+        string $invitationcode = '',
         ?client $client = null
     ): void {
         $client = $client ?? new client(null, '', '');
@@ -145,6 +147,12 @@ class connection {
         ];
         if (trim($message) !== '') {
             $body['message'] = $message;
+        }
+        // Without a code, mreader.org checks the site through siteproof.php before a person sees the
+        // request, so the secret must be stored as soon as the reply arrives (below).
+        $invitationcode = trim($invitationcode);
+        if ($invitationcode !== '') {
+            $body['invitation_code'] = $invitationcode;
         }
         // The legacy claim needs our new site id, which only exists after the request:
         // it is sent straight afterwards by claim_legacy().
@@ -272,6 +280,18 @@ class connection {
         set_config('v2secret', $secret, 'mod_moodlereader');
         // The first request signed with the new secret retires the old one on mreader.org.
         self::refresh($client->with_secret($secret));
+    }
+
+    /**
+     * Whether mreader.org dropped this site's request before anyone approved it.
+     *
+     * A request sent without an invitation code is kept only if mreader.org's automatic check of
+     * siteproof.php passes; otherwise mreader.org deletes it, and the next call answers unknown_site.
+     *
+     * @return bool
+     */
+    public static function discarded(): bool {
+        return self::state() === self::STATE_UNKNOWN && empty(get_config('mod_moodlereader', 'v2approvedat'));
     }
 
     /**

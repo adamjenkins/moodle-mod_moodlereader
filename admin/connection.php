@@ -103,18 +103,12 @@ if ($state === connection::STATE_NONE) {
                 trim($data->contactname),
                 trim($data->contactemail),
                 (string) $data->message,
-                !empty($data->claimlegacy)
+                !empty($data->claimlegacy),
+                (string) ($data->invitationcode ?? '')
             );
             redirect($pageurl, get_string('connrequestsent', 'mod_moodlereader'), null, notification::NOTIFY_SUCCESS);
         } catch (api_exception $e) {
             $a = (object) ['code' => s($e->apicode), 'message' => s($e->a->message ?? '')];
-            if ($e->apicode === 'duplicate_request') {
-                $a->message = s(get_string(
-                    'connduplicate',
-                    'mod_moodlereader',
-                    clean_param((string) ($e->response['request_ref'] ?? ''), PARAM_ALPHANUMEXT)
-                ));
-            }
             \core\notification::error(get_string('apierror', 'mod_moodlereader', $a));
         }
     }
@@ -178,7 +172,8 @@ switch ($state) {
         break;
 
     default:
-        echo $OUTPUT->notification(get_string('connintro_unknown', 'mod_moodlereader'), notification::NOTIFY_ERROR, false);
+        $key = connection::discarded() ? 'connintro_discarded' : 'connintro_unknown';
+        echo $OUTPUT->notification(get_string($key, 'mod_moodlereader'), notification::NOTIFY_ERROR, false);
 }
 
 if ($state !== connection::STATE_NONE) {
