@@ -211,4 +211,16 @@ final class privacy_provider_test extends \advanced_testcase {
         provider::delete_data_for_user(new approved_contextlist($user, 'mod_moodlereader', [$usercontext->id]));
         $this->assertSame(0, $DB->count_records('moodlereader_booksused', ['userid' => $user->id]));
     }
+
+    /**
+     * The notice administrators read before connecting names everything mreader.org receives about a student.
+     *
+     * @return void
+     */
+    public function test_connection_notice_names_what_is_sent(): void {
+        $notice = get_string('connprivacy', 'mod_moodlereader');
+        foreach (['code', 'display name', 'language', 'books', 'reference', 'answers', 'time', 'score', 'survey'] as $item) {
+            $this->assertStringContainsString($item, $notice);
+        }
+    }
 }

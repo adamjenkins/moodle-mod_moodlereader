@@ -336,9 +336,16 @@ class reader {
      * @param array $filters
      * @param int $limit Maximum rows to return (0 = no limit).
      * @param int|null $total Set by reference to the full match count (ignoring $limit).
+     * @param int[] $sort Column => SORT_ASC or SORT_DESC; see {@see self::search_order()}.
      * @return stdClass[] Keyed by book id.
      */
-    public function search_books(int $userid, array $filters, int $limit = 0, ?int &$total = null): array {
+    public function search_books(
+        int $userid,
+        array $filters,
+        int $limit = 0,
+        ?int &$total = null,
+        array $sort = []
+    ): array {
         global $DB;
         [$from, $where, $params] = $this->available_where($userid, true);
 
@@ -346,8 +353,36 @@ class reader {
 
         $wheresql = implode(' AND ', $where);
         $total = $DB->count_records_sql("SELECT COUNT(1) FROM $from WHERE $wheresql", $params);
-        $sql = "SELECT b.* FROM $from WHERE $wheresql ORDER BY b.publisher, b.series, b.name";
+        $sql = "SELECT b.* FROM $from WHERE $wheresql ORDER BY " . self::search_order($sort);
         return $DB->get_records_sql($sql, $params, 0, $limit);
+    }
+
+    /**
+     * The ORDER BY of a book search. It is sorted in the query, because only the first matches are listed.
+     *
+     * @param int[] $sort Column => SORT_ASC or SORT_DESC. Unknown columns are ignored; publisher, series and
+     *     title settle ties.
+     * @param string $difficulty The SQL giving a book's reading level.
+     * @return string
+     */
+    protected static function search_order(array $sort, string $difficulty = 'b.difficulty'): string {
+        $columns = [
+            'name'       => 'b.name',
+            'publisher'  => 'b.publisher',
+            'series'     => 'b.series',
+            'difficulty' => $difficulty,
+            // The genre codes are in (nearly) the same order as their names.
+            'genre'      => 'b.genre',
+            'words'      => 'b.words',
+        ];
+        $order = [];
+        foreach ($sort + ['publisher' => SORT_ASC, 'series' => SORT_ASC, 'name' => SORT_ASC] as $column => $direction) {
+            if (isset($columns[$column])) {
+                $order[] = $columns[$column] . ((int) $direction === SORT_ASC ? ' ASC' : ' DESC');
+            }
+        }
+        $order[] = 'b.id ASC';
+        return implode(', ', $order);
     }
 
     /**
@@ -458,24 +493,27 @@ class reader {
      * @param array $filters See {@see self::search_books()}.
      * @param int $limit
      * @param int|null $total Set to the full match count.
+     * @param int[] $sort Column => SORT_ASC or SORT_DESC; see {@see self::search_order()}.
      * @return stdClass[] Keyed by book id; difficulty is the level the activity gives the book.
      */
-    public function search_catalogue(array $filters, int $limit = 0, ?int &$total = null): array {
+    public function search_catalogue(array $filters, int $limit = 0, ?int &$total = null, array $sort = []): array {
         global $DB;
         $from = '{moodlereader_books} b';
         $where = ['b.hidden = 0'];
         $params = [];
         $fields = 'b.*';
+        $difficulty = 'b.difficulty';
         if (!empty($this->instance->bookinstances)) {
             $from .= ' JOIN {moodlereader_bookinstances} bi ON bi.bookid = b.id AND bi.readerid = :bireaderid';
             $params['bireaderid'] = $this->instance->id;
-            $fields = 'b.*, COALESCE(bi.difficulty, b.difficulty) AS difficulty';
+            $difficulty = 'COALESCE(bi.difficulty, b.difficulty)';
+            $fields = "b.*, $difficulty AS difficulty";
         }
         $this->filter_where($filters, $where, $params);
         $wheresql = implode(' AND ', $where);
         $total = $DB->count_records_sql("SELECT COUNT(1) FROM $from WHERE $wheresql", $params);
         return $DB->get_records_sql(
-            "SELECT $fields FROM $from WHERE $wheresql ORDER BY b.publisher, b.series, b.name",
+            "SELECT $fields FROM $from WHERE $wheresql ORDER BY " . self::search_order($sort, $difficulty),
             $params,
             0,
             $limit

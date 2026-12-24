@@ -42,6 +42,7 @@ Feature: Moodle Reader activity
     And I should not see "Manage books"
     And I should not see "Cheating detection"
 
+  @javascript
   Scenario: A teacher sees the report and can message a student
     When I am on the "Reader 1" "moodlereader activity" page logged in as teacher1
     Then I should see "Reading report"
@@ -304,7 +305,7 @@ Feature: Moodle Reader activity
     And I expand all fieldsets
     And I set the following fields to these values:
       | Require Safe Exam Browser for the quizzes | Yes                                                        |
-      | Safe Exam Browser configuration           | A configuration made by Moodle (its Config Key is checked) |
+      | Safe Exam Browser configuration           | Moodle Reader's recommended settings (no template needed)  |
     And I press "Save and display"
     When I am on the "Reader 1" "moodlereader activity" page logged in as student1
     Then I should see "The book quizzes here need Safe Exam Browser."
@@ -349,3 +350,128 @@ Feature: Moodle Reader activity
     And I press "Use mreader.org's details"
     And I should see "\"Blue Hills\" uses mreader.org's details again."
     And I should not see "Edited" in the "Blue Hills" "table_row"
+
+  Scenario: A student sorts their reading records by words
+    Given the following moodlereader attempts exist:
+      | user     | activity | book         | percent | passed |
+      | student1 | reader1  | The Red Kite | 90      | 1      |
+      | student1 | reader1  | Blue Hills   | 80      | 1      |
+    When I am on the "Reader 1" "moodlereader activity" page logged in as student1
+    And I follow "My reading records"
+    # The list starts with the newest first, so the first click sorts down too.
+    And I click on "Words" "link" in the "table.generaltable" "css_element"
+    Then "Blue Hills" "table_row" should appear before "The Red Kite" "table_row"
+    When I click on "Words" "link" in the "table.generaltable" "css_element"
+    Then "The Red Kite" "table_row" should appear before "Blue Hills" "table_row"
+
+  @javascript
+  Scenario: A teacher sorts the reading goals, the books report, the messages and the flagged attempts
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | student2 | Student   | Able     |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | student2 | C1     | student |
+    And the following moodlereader attempts exist:
+      | user     | activity | book         | percent | passed |
+      | student1 | reader1  | The Red Kite | 90      | 1      |
+      | student2 | reader1  | The Red Kite | 90      | 1      |
+      | student1 | reader1  | Blue Hills   | 90      | 1      |
+    When I am on the "Reader 1" "moodlereader activity" page logged in as teacher1
+    And I follow "Reading report"
+    And I set the field "Student Able" to "1"
+    And I set the field "Reading goal (words)" to "9000"
+    And I press "Set reading goal"
+    And I am on the "Reader 1" "moodlereader activity" page
+    And I follow "Set reading goals"
+    Then "Student Able" "table_row" should appear before "Student One" "table_row"
+    When I click on "Reading goal (words)" "link" in the "table.generaltable" "css_element"
+    Then "Student One" "table_row" should appear before "Student Able" "table_row"
+    When I am on the "Reader 1" "moodlereader activity" page
+    And I follow "Reading report"
+    And I follow "By book"
+    Then "The Red Kite" "table_row" should appear before "Blue Hills" "table_row"
+    When I click on "Attempts" "link" in the "table.generaltable" "css_element"
+    Then "Blue Hills" "table_row" should appear before "The Red Kite" "table_row"
+    When I am on the "Reader 1" "moodlereader activity" page
+    And I follow "Messages"
+    And I set the field "Send to" to "Everyone"
+    And I set the field "Message" to "Alpha note"
+    And I press "Send message"
+    And I set the field "Send to" to "Everyone"
+    And I set the field "Message" to "Zulu note"
+    And I press "Send message"
+    And I click on "Message" "link" in the "table.generaltable" "css_element"
+    Then "Zulu note" "table_row" should appear before "Alpha note" "table_row"
+    When I click on "Message" "link" in the "table.generaltable" "css_element"
+    Then "Alpha note" "table_row" should appear before "Zulu note" "table_row"
+    When I am on the "Reader 1" "moodlereader activity" page
+    And I follow "Cheating detection"
+    And I press "Scan for cheating now"
+    And I click on "Last name" "link" in the "table.generaltable" "css_element"
+    Then I should see "Student One" in the "table.generaltable tbody tr:first-child td.c0" "css_element"
+    When I click on "Last name" "link" in the "table.generaltable" "css_element"
+    Then I should see "Student Able" in the "table.generaltable tbody tr:first-child td.c0" "css_element"
+
+  Scenario: The course's list of reading activities sorts by name
+    Given the following "activities" exist:
+      | activity     | name         | course | idnumber | goal |
+      | moodlereader | Autumn books | C1     | reader4  | 9000 |
+    And I log in as "student1"
+    When I visit the list of reading activities in "C1"
+    Then "Reader 1" "table_row" should appear before "Autumn books" "table_row"
+    When I click on "Name" "link" in the "table.generaltable" "css_element"
+    Then "Autumn books" "table_row" should appear before "Reader 1" "table_row"
+
+  Scenario: In separate groups the books report counts only the teacher's own students
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | teacher2 | Teacher   | Two      |
+      | student2 | Student   | Two      |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | teacher2 | C1     | teacher |
+      | student2 | C1     | student |
+    And the following "groups" exist:
+      | name    | course | idnumber |
+      | Group 1 | C1     | G1       |
+      | Group 2 | C1     | G2       |
+    And the following "group members" exist:
+      | user     | group |
+      | teacher2 | G1    |
+      | student1 | G1    |
+      | student2 | G2    |
+    And the following "activities" exist:
+      | activity     | name     | course | idnumber | goal | groupmode |
+      | moodlereader | Reader 5 | C1     | reader5  | 5000 | 1         |
+    And the following moodlereader attempts exist:
+      | user     | activity | book         | percent | passed |
+      | student1 | reader5  | The Red Kite | 90      | 1      |
+      | student2 | reader5  | The Red Kite | 20      | 0      |
+    When I am on the "Reader 5" "moodlereader activity" page logged in as teacher2
+    And I follow "Reading report"
+    And I follow "By book"
+    Then I should see "100%" in the "The Red Kite" "table_row"
+    And I should not see "50%" in the "The Red Kite" "table_row"
+
+  Scenario: A message is not sent until the teacher chooses who gets it
+    When I am on the "Reader 1" "moodlereader activity" page logged in as teacher1
+    And I follow "Messages"
+    And I set the field "Message" to "Only for one of you"
+    And I press "Send message"
+    Then I should see "You must supply a value here"
+    And I should not see "Message sent"
+
+  Scenario: A teacher of more than 250 students can write to every one of them
+    Given "251" "users" exist with the following data:
+      | username  | bulk[count] |
+      | firstname | Bulk        |
+      | lastname  | Zz[count]   |
+    And "251" "course enrolments" exist with the following data:
+      | user   | bulk[count] |
+      | course | C1          |
+      | role   | student     |
+    When I am on the "Reader 1" "moodlereader activity" page logged in as teacher1
+    And I follow "Messages"
+    # The last by name.
+    Then the "Send to" select box should contain "Bulk Zz99"

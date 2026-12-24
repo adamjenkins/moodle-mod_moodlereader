@@ -95,4 +95,47 @@ final class search_test extends \advanced_testcase {
         $this->assertStringContainsString('Please see your teacher', $html);
         $this->assertStringNotContainsString('startquiz.php', $html);
     }
+
+    /**
+     * A click on a column heading sorts the whole search, not only the matches that fit in the list.
+     *
+     * @return void
+     */
+    public function test_results_sort_by_column(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['summary' => '']);
+        $gen = $this->getDataGenerator()->get_plugin_generator('mod_moodlereader');
+        $instance = $gen->create_instance(['course' => $course->id, 'goal' => 5000, 'levelcheck' => 0]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        // 50 are listed without a filter; the longest book is the 52nd by publisher.
+        for ($i = 0; $i < 50; $i++) {
+            $gen->create_book(['publisher' => 'Acme', 'words' => 5000]);
+        }
+        $gen->create_book(['name' => 'Second Longest', 'publisher' => 'Bond', 'words' => 9000]);
+        $gen->create_book(['name' => 'Longest Of All', 'publisher' => 'Zebra', 'words' => 12000]);
+        $reader = reader::from_instanceid($instance->id);
+        $this->setUser($student);
+        $PAGE->set_url('/mod/moodlereader/view.php', ['id' => $reader->get_cm()->id]);
+        $PAGE->set_context($reader->get_context());
+
+        $_GET = ['searchsubmit' => 1, 'tsort' => 'words', 'tdir' => SORT_DESC];
+        try {
+            $html = $PAGE->get_renderer('mod_moodlereader')->reading_page($reader, $student, false);
+        } finally {
+            $_GET = [];
+        }
+        $longest = strpos($html, 'Longest Of All');
+        $this->assertNotFalse($longest);
+        $second = strpos($html, 'Second Longest');
+        $this->assertNotFalse($second);
+        $this->assertLessThan($second, $longest);
+
+        // A teacher's search of the whole catalogue sorts by the level the activity gives the books.
+        $books = $reader->search_catalogue([], 2, $total, ['words' => SORT_DESC]);
+        $this->assertSame(['Longest Of All', 'Second Longest'], array_column($books, 'name'));
+        // An unknown column is ignored.
+        $books = $reader->search_catalogue([], 0, $total, ['id; DROP' => SORT_DESC]);
+        $this->assertSame('Longest Of All', end($books)->name);
+    }
 }

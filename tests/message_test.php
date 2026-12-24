@@ -17,6 +17,7 @@
 namespace mod_moodlereader;
 
 use mod_moodlereader\local\message;
+use mod_moodlereader\local\reader;
 
 /**
  * Tests for teacher-to-student messaging.
@@ -74,5 +75,47 @@ final class message_test extends \advanced_testcase {
 
         message::delete($id, $cm->id);
         $this->assertFalse($DB->record_exists('moodlereader_messages', ['id' => $id]));
+    }
+
+    /**
+     * A teacher can write to every student they can see, however many; in separate groups only to their own.
+     *
+     * @return void
+     */
+    public function test_recipients(): void {
+        $this->resetAfterTest();
+        $dg = $this->getDataGenerator();
+        $course = $dg->create_course(['summary' => '']);
+        $instance = $dg->get_plugin_generator('mod_moodlereader')->create_instance([
+            'course' => $course->id, 'groupmode' => SEPARATEGROUPS,
+        ]);
+        $group = $dg->create_group(['courseid' => $course->id]);
+        $teacher = $dg->create_and_enrol($course, 'editingteacher');
+        $assistant = $dg->create_and_enrol($course, 'teacher');
+        $first = $dg->create_and_enrol($course, 'student', ['firstname' => 'Ann', 'lastname' => 'Aaa']);
+        for ($i = 0; $i < 250; $i++) {
+            $dg->create_and_enrol($course, 'student');
+        }
+        groups_add_member($group, $assistant);
+        groups_add_member($group, $first);
+        $reader = reader::from_instanceid($instance->id);
+
+        $this->setUser($teacher);
+        $recipients = message::recipients($reader);
+        // 251 students, after "everyone".
+        $this->assertCount(252, $recipients);
+        $this->assertSame(0, array_key_first($recipients));
+
+        // The form lists them all.
+        global $PAGE;
+        $PAGE->set_url('/mod/moodlereader/messages.php', ['id' => $reader->get_cm()->id]);
+        $form = new \mod_moodlereader\form\message_form(null, ['cmid' => $reader->get_cm()->id, 'recipients' => $recipients]);
+        $html = $form->render();
+        foreach (array_keys($recipients) as $userid) {
+            $this->assertStringContainsString('<option value="' . $userid . '"', $html);
+        }
+
+        $this->setUser($assistant);
+        $this->assertSame([(int) $first->id => fullname($first)], message::recipients($reader));
     }
 }

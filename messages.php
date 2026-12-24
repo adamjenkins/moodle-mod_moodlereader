@@ -27,6 +27,7 @@ require_once($CFG->libdir . '/formslib.php');
 
 use mod_moodlereader\local\reader;
 use mod_moodlereader\local\message;
+use mod_moodlereader\local\report\rows_table;
 use mod_moodlereader\form\message_form;
 
 $id = required_param('id', PARAM_INT);
@@ -43,24 +44,7 @@ $PAGE->set_context($reader->get_context());
 $PAGE->set_title(get_string('messages', 'mod_moodlereader'));
 $PAGE->set_heading(format_string($reader->get_course()->fullname));
 
-// Build the recipient menu: each student this teacher can see (their own groups in separate-groups
-// mode), plus "everyone" for a teacher who can see every student.
-$recipients = [];
-$cm = $reader->get_cm();
-if (groups_get_activity_groupmode($cm) != SEPARATEGROUPS || has_capability('moodle/site:accessallgroups', $reader->get_context())) {
-    $recipients[0] = get_string('everyone', 'mod_moodlereader');
-}
-[$esql, $eparams] = \mod_moodlereader\local\attempt_admin::students_sql($reader, 0);
-$names = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
-$enrolled = $DB->get_records_sql(
-    "SELECT u.id, $names FROM {user} u WHERE u.id IN ($esql) ORDER BY u.lastname, u.firstname",
-    $eparams,
-    0,
-    250
-);
-foreach ($enrolled as $student) {
-    $recipients[$student->id] = fullname($student);
-}
+$recipients = message::recipients($reader);
 
 // In separate groups a teacher sees, and deletes, only the messages to students they can see; a message to
 // everyone is theirs to delete only when they can see every student.
@@ -81,7 +65,7 @@ if ($delete) {
 
 $mform = new message_form($pageurl->out(false), ['cmid' => $id, 'recipients' => $recipients]);
 if ($data = $mform->get_data()) {
-    if (!array_key_exists($data->target, $recipients)) {
+    if (!array_key_exists($data->target ?? '', $recipients)) {
         throw new \moodle_exception('invaliduser');
     }
     $target = (int) $data->target;
@@ -96,21 +80,35 @@ $mform->display();
 $messages = array_filter(message::all($readerid), fn($m) => (int) $m->userid === 0 || $mine($m));
 if ($messages) {
     echo $OUTPUT->heading(get_string('existingmessages', 'mod_moodlereader'), 4);
-    $table = new html_table();
-    $table->head = [get_string('messagetarget', 'mod_moodlereader'), get_string('message', 'mod_moodlereader'),
-        get_string('date'), ''];
+    $table = new rows_table('messages', $id, $pageurl, [
+        'recipient' => get_string('messagetarget', 'mod_moodlereader'),
+        'message' => get_string('message', 'mod_moodlereader'),
+        'timecreated' => get_string('date'),
+        'actions' => '',
+    ], ['actions'], 'timecreated', SORT_DESC);
+    $names = \core_user\fields::for_name()->get_sql('', false, '', '', false)->selects;
+    $users = $DB->get_records_list('user', 'id', array_unique(array_column($messages, 'userid')), '', "id, $names");
+    $rows = [];
     foreach ($messages as $m) {
         $to = $m->userid == 0 ? get_string('everyone', 'mod_moodlereader')
-            : fullname($DB->get_record('user', ['id' => $m->userid]));
+            : (isset($users[$m->userid]) ? fullname($users[$m->userid]) : '');
+        $text = format_text($m->messagetext, $m->messageformat, ['context' => $reader->get_context()]);
         $delurl = new moodle_url($pageurl, ['delete' => $m->id, 'sesskey' => sesskey()]);
-        $table->data[] = [
-            s($to),
-            format_text($m->messagetext, $m->messageformat, ['context' => $reader->get_context()]),
-            userdate($m->timecreated),
-            $mine($m) ? $OUTPUT->single_button($delurl, get_string('delete'), 'post') : '',
+        $rows[] = [
+            'cells' => [
+                'recipient' => s($to),
+                'message' => $text,
+                'timecreated' => userdate($m->timecreated),
+                'actions' => $mine($m) ? $OUTPUT->single_button($delurl, get_string('delete'), 'post') : '',
+            ],
+            'sort' => [
+                'recipient' => $to,
+                'message' => trim(strip_tags($text)),
+                'timecreated' => (int) $m->timecreated,
+            ],
         ];
     }
-    echo html_writer::table($table);
+    echo $table->rows_html($rows);
 }
 
 echo $OUTPUT->footer();

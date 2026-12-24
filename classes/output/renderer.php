@@ -22,6 +22,7 @@ use moodle_url;
 use stdClass;
 use mod_moodlereader\local\booklanguage;
 use mod_moodlereader\local\reader;
+use mod_moodlereader\local\report\rows_table;
 
 /**
  * Renderer for mod_moodlereader.
@@ -170,13 +171,15 @@ class renderer extends \plugin_renderer_base {
             if ($searched) {
                 $limit = $hasfilter ? 200 : 50;
                 $total = 0;
+                $table = $this->search_table($reader, $action, $filters);
+                $sort = $table->get_sort_columns();
                 if ($teacherview) {
-                    $books = $reader->search_catalogue($filters, $limit, $total);
+                    $books = $reader->search_catalogue($filters, $limit, $total, $sort);
                     $eligibility = new \mod_moodlereader\local\eligibility($reader, $userid);
-                    $out .= $this->search_results($reader, $books, $total, $limit, $eligibility);
+                    $out .= $this->search_results($reader, $books, $total, $limit, $eligibility, $table);
                 } else {
-                    $books = $reader->search_books($userid, $filters, $limit, $total);
-                    $out .= $this->search_results($reader, $books, $total, $limit);
+                    $books = $reader->search_books($userid, $filters, $limit, $total, $sort);
+                    $out .= $this->search_results($reader, $books, $total, $limit, null, $table);
                 }
             }
         }
@@ -540,6 +543,36 @@ class renderer extends \plugin_renderer_base {
     }
 
     /**
+     * The table for a search's results. Its column headings repeat the search in another order.
+     *
+     * @param reader $reader
+     * @param moodle_url $action Where the search form goes.
+     * @param array $filters The search, as {@see reader::request_search_filters()} gives it.
+     * @return rows_table
+     */
+    protected function search_table(reader $reader, moodle_url $action, array $filters): rows_table {
+        $url = new moodle_url($action, ['searchsubmit' => 1]);
+        foreach (['name', 'publisher', 'series', 'genre', 'difficulty', 'language'] as $field) {
+            $url->param('search' . $field, (string) ($filters[$field] ?? ''));
+        }
+        $table = new rows_table('booklist', (int) $reader->get_cm()->id, $url, [
+            'cover' => '',
+            'name' => get_string('book', 'mod_moodlereader'),
+            'publisher' => get_string('publisher', 'mod_moodlereader'),
+            'series' => get_string('series', 'mod_moodlereader'),
+            'difficulty' => get_string('readinglevel', 'mod_moodlereader'),
+            'genre' => get_string('genre', 'mod_moodlereader'),
+            'words' => get_string('words', 'mod_moodlereader'),
+            'quiz' => '',
+        ], ['cover', 'quiz'], 'publisher');
+        foreach (['cover', 'difficulty', 'quiz'] as $column) {
+            $table->column_class($column, 'text-center');
+        }
+        $table->column_class('words', 'text-end');
+        return $table;
+    }
+
+    /**
      * The list of books matching a search, each with a "take the quiz" button.
      *
      * @param reader $reader
@@ -549,6 +582,7 @@ class renderer extends \plugin_renderer_base {
      * @param \mod_moodlereader\local\eligibility|null $eligibility For a teacher's view of a student's page:
      *     each book gets a badge saying whether that student can take its quiz, and why not,
      *     instead of a button.
+     * @param rows_table|null $table The table to fill, its order already applied to the books.
      * @return string HTML.
      */
     public function search_results(
@@ -556,7 +590,8 @@ class renderer extends \plugin_renderer_base {
         array $books,
         int $total,
         int $limit,
-        ?\mod_moodlereader\local\eligibility $eligibility = null
+        ?\mod_moodlereader\local\eligibility $eligibility = null,
+        ?rows_table $table = null
     ): string {
         if (!$books) {
             return $this->output->notification(get_string('nosearchresults', 'mod_moodlereader'), 'info');
@@ -573,19 +608,8 @@ class renderer extends \plugin_renderer_base {
             $out .= html_writer::tag('p', s($count), ['class' => 'text-muted']);
         }
 
-        $table = new html_table();
-        $table->attributes['class'] = 'generaltable mod-moodlereader-booklist';
-        $table->head = [
-            '',
-            get_string('book', 'mod_moodlereader'),
-            get_string('publisher', 'mod_moodlereader'),
-            get_string('series', 'mod_moodlereader'),
-            get_string('readinglevel', 'mod_moodlereader'),
-            get_string('genre', 'mod_moodlereader'),
-            get_string('words', 'mod_moodlereader'),
-            '',
-        ];
-        $table->align = ['center', 'left', 'left', 'left', 'center', 'left', 'right', 'center'];
+        $table ??= $this->search_table($reader, $reader->view_url(), ['difficulty' => -1]);
+        $rows = [];
 
         // Wait times between quizzes: when the student may start the next one, per level (computed once each).
         // A quiz already started can always be resumed.
@@ -610,23 +634,23 @@ class renderer extends \plugin_renderer_base {
         };
         foreach ($books as $book) {
             $until = ($eligibility || empty($book->hasquiz)) ? 0 : $waitfor($book);
-            $table->data[] = [
-                $this->book_cover($reader, $book, 40, 60),
-                format_string($book->name),
-                s($book->publisher),
-                s($book->series),
-                s((int) $book->difficulty),
-                s($this->genre_labels($book->genre)),
-                s(number_format((int) $book->words)),
-                $eligibility ? $this->eligibility_badge($eligibility, $book) : (empty($book->hasquiz)
+            $rows[] = ['cells' => [
+                'cover' => $this->book_cover($reader, $book, 40, 60),
+                'name' => format_string($book->name),
+                'publisher' => s($book->publisher),
+                'series' => s($book->series),
+                'difficulty' => s((int) $book->difficulty),
+                'genre' => s($this->genre_labels($book->genre)),
+                'words' => s(number_format((int) $book->words)),
+                'quiz' => $eligibility ? $this->eligibility_badge($eligibility, $book) : (empty($book->hasquiz)
                     ? html_writer::div(s(get_string('noquizseeteacher', 'mod_moodlereader')), 'small text-muted')
                     : ($until > 0
                         ? html_writer::div(s(\mod_moodlereader\local\waits::message($until)), 'small text-muted mr-wait')
                         : $this->take_quiz_button($reader, (int) $book->id))),
-            ];
+            ]];
         }
 
-        return $out . html_writer::div(html_writer::table($table), 'table-responsive');
+        return $out . $table->rows_html($rows, true);
     }
 
     /**

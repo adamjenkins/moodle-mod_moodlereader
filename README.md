@@ -26,8 +26,8 @@ quizzes in 2018).
 ## Connecting to mreader.org
 
 Site administration → Plugins → Activity modules → Moodle Reader → **mreader.org
-connection**. A site administrator fills in the institution and a contact, sees exactly
-what will be sent, and presses **Send request**. mreader.org is free for schools and
+connection** (for site administrators and managers). Fill in the institution and a contact,
+check the list of what will be sent, and press **Send request**. mreader.org is free for schools and
 universities; it is not available to individuals.
 
 1. mreader.org first checks the request automatically: within about an hour it calls this
@@ -51,7 +51,9 @@ mreader.org can revoke a site's access at any time; the page then shows the reas
   the connection page.
 - **No student names, usernames, email addresses or Moodle user ids are ever sent.**
   Each student is known to mreader.org only by a random 8-character code and a random
-  display name.
+  display name. With these it receives, for each student who takes a quiz, the language they
+  use Moodle in, the books they take quizzes on, a reference for each attempt, their answers,
+  the time they took, their score, and their answers to the short survey about the book.
 - The score is fetched by this site directly from mreader.org with its own credential,
   never taken from the browser, and a task collects any result that was not collected when
   the quiz ended.
@@ -77,7 +79,7 @@ mreader.org can revoke a site's access at any time; the page then shows the reas
   the same title) is not offered again in any other course, and resetting the course or deleting
   the activity or course does not free it. Which books are "the same" comes from mreader.org's own
   grouping, synced with the book list (from the mreader.org release after v3.8).
-- **Site administrators manage the site's catalogue** in Site administration → Plugins →
+- **Site administrators and managers look after the site's catalogue** in Site administration → Plugins →
   Activity modules → Moodle Reader → **Manage books** (not from an activity): filter by several
   publishers, levels and languages at once, plus title, series and status, **sort by any column**,
   and enable or disable single books, the ticked books, or every book matching the filter; a
@@ -92,8 +94,10 @@ mreader.org can revoke a site's access at any time; the page then shows the reas
 - **Reports** (modelled on mod_reader's): the *student summary* (levels, goal, passed,
   failed and cheated counts, average time and score, words this term and in all terms)
   and *student details* (every attempt with its result and running total), both
-  downloadable. From the summary a teacher can set start/current/stop levels and goals,
-  award credit for a book and message students; from the details, set attempts to
+  downloadable, and quizzes and pass rates *by book*. In separate groups a teacher sees only
+  their own groups' students in all three. Every list sorts by its column headings. From the summary a teacher can set current and stop levels and turn promotion
+  on or off (when books are restricted by level), set goals, award credit for a book and
+  message students; from the details, set attempts to
   passed or failed, mark or unmark them as cheated, delete or restore them. Every change
   regrades the student and is logged.
 - **Quizzes in Moodle's own pages**, the only way they are shown: mreader.org chooses the
@@ -103,10 +107,11 @@ mreader.org can revoke a site's access at any time; the page then shows the reas
   pauses only while the next question loads. A quiz still open when the activity closes is
   finished with the answers already given.
 - **Safe Exam Browser** for the quizzes: required site-wide by an administrator, or per activity
-  by teachers. The configuration can be made by Moodle (students open it with a "Launch Safe Exam
-  Browser" link), be one of the site's SEB templates (the ones quizzes use), be copied from a quiz
-  in the same course that has one, or be SEB's own configuration, accepted by its Browser Exam
-  Keys. Only the quizzes are locked. Needs core's `quizaccess_seb`.
+  by teachers. It works at once with Moodle Reader's recommended settings, no template needed
+  (students open them with a "Launch Safe Exam Browser" link). The configuration can also be
+  one of the site's SEB templates (the ones quizzes use), be copied from a quiz in the same
+  course that has one, or be SEB's own configuration, accepted by its Browser Exam Keys. Only
+  the quizzes are locked. Needs core's `quizaccess_seb`.
 - **Cheating detection** with a settings page per activity: three markers (same book
   from the same address or network, a quiz finished too quickly, many quizzes in a short
   time), each can be switched off and tuned. Addresses on an allow-list (the site's
@@ -129,7 +134,8 @@ Not yet ported from the legacy plugin: student import/export. (Teachers can see 
 ## Moving from mod_reader
 
 Site administration → Plugins → Activity modules → Moodle Reader → **Import from
-mod_reader** (shown when mod_reader is installed). The workflow is designed to run during a
+mod_reader** (for site administrators; without mod_reader's data on the site, the page says
+there is nothing to import). The workflow is designed to run during a
 semester break, while mod_reader stays in use:
 
 1. **Preview** a course: what a sync would create or change, per activity and per kind of
@@ -159,8 +165,12 @@ php mod/moodlereader/cli/import.php --sync --course=ID     # or --course=all
 php mod/moodlereader/cli/import.php --cutover --course=ID --confirm
 ```
 
-Not imported, by design: per-student IP locks and attempt-rate limits (not features of
-this plugin) and the local-quiz questions (the local quiz engine was removed).
+mod_reader's attempt-rate limits that make students wait, set for the whole activity, are
+imported as wait times between quizzes.
+
+Not imported, by design: attempt-rate limits for single groups or of other kinds, per-student
+IP locks (not a feature of this plugin) and the local-quiz questions (the local quiz engine was
+removed).
 
 ## Security
 

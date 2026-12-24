@@ -32,6 +32,7 @@ require_once($CFG->libdir . '/tablelib.php');
 use mod_moodlereader\local\attempt_admin;
 use mod_moodlereader\local\reader;
 use mod_moodlereader\local\report\report;
+use mod_moodlereader\local\report\rows_table;
 use mod_moodlereader\local\report\userdetailed_table;
 use mod_moodlereader\local\report\usersummary_table;
 
@@ -138,27 +139,38 @@ foreach (['usersummary', 'userdetailed', 'books'] as $t) {
 echo $OUTPUT->tabtree($tabs, $mode);
 
 if ($mode === 'books') {
-    $table = new html_table();
-    $table->head = [
-        get_string('book', 'mod_moodlereader'), get_string('publisher', 'mod_moodlereader'),
-        get_string('attempts', 'mod_moodlereader'), get_string('passrate', 'mod_moodlereader'),
-    ];
-    $since = $term === 'thisterm' ? (int) $instance->ignoredate : 0;
-    $sql = "SELECT b.id, b.name, b.publisher,
-                   COUNT(a.id) AS attempts,
-                   SUM(CASE WHEN a.passed = 1 AND a.cheated = 0 THEN 1 ELSE 0 END) AS passes
-              FROM {moodlereader_attempts} a
-              JOIN {moodlereader_books} b ON b.id = a.bookid
-             WHERE a.readerid = :readerid AND a.deleted = 0 AND a.credit = 0 AND a.state = 'finished'
-                   AND a.timefinish >= :since
-          GROUP BY b.id, b.name, b.publisher
-          ORDER BY attempts DESC";
-    foreach ($DB->get_records_sql($sql, ['readerid' => $readerid, 'since' => $since]) as $r) {
-        $rate = $r->attempts > 0 ? round(100 * $r->passes / $r->attempts) : 0;
-        $table->data[] = [format_string($r->name), s($r->publisher), s((int) $r->attempts), s($rate) . '%'];
-    }
+    groups_print_activity_menu($reader->get_cm(), $pageurl);
     echo html_writer::div(report::term_select($pageurl, $term, $instance), 'mb-3');
-    echo $table->data ? html_writer::table($table) : $OUTPUT->notification(get_string('noreportdata', 'mod_moodlereader'), 'info');
+    $books = report::book_totals($reader, $term === 'thisterm' ? (int) $instance->ignoredate : 0, $groupid);
+    if ($books) {
+        $table = new rows_table('books', $id, $pageurl, [
+            'book' => get_string('book', 'mod_moodlereader'),
+            'publisher' => get_string('publisher', 'mod_moodlereader'),
+            'attempts' => get_string('attempts', 'mod_moodlereader'),
+            'passrate' => get_string('passrate', 'mod_moodlereader'),
+        ], [], 'attempts', SORT_DESC);
+        $rows = [];
+        foreach ($books as $book) {
+            $rate = 100 * $book->passes / $book->attempts;
+            $rows[] = [
+                'cells' => [
+                    'book' => format_string($book->name),
+                    'publisher' => s($book->publisher),
+                    'attempts' => s((int) $book->attempts),
+                    'passrate' => s(round($rate)) . '%',
+                ],
+                'sort' => [
+                    'book' => $book->name,
+                    'publisher' => $book->publisher,
+                    'attempts' => (int) $book->attempts,
+                    'passrate' => $rate,
+                ],
+            ];
+        }
+        echo $table->rows_html($rows);
+    } else {
+        echo $OUTPUT->notification(get_string('noreportdata', 'mod_moodlereader'), 'info');
+    }
     echo $OUTPUT->footer();
     exit;
 }

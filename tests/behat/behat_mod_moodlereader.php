@@ -119,4 +119,17 @@ class behat_mod_moodlereader extends behat_base {
         // The fake's books need mreader.org ids.
         $DB->execute('UPDATE {moodlereader_books} SET remoteid = id WHERE remoteid = 0');
     }
+
+    /**
+     * Open the page listing a course's Moodle Reader activities.
+     *
+     * @When /^I visit the list of reading activities in "([^"]+)"$/
+     * @param string $course Course short name.
+     * @return void
+     */
+    public function i_visit_the_list_of_reading_activities_in($course) {
+        global $DB;
+        $id = $DB->get_field('course', 'id', ['shortname' => $course], MUST_EXIST);
+        $this->getSession()->visit($this->locate_path('/mod/moodlereader/index.php?id=' . $id));
+    }
 }

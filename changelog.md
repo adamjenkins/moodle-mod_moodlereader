@@ -1,5 +1,38 @@
 # Changelog — mod_moodlereader
 
+## [0.1.7] - 2026-12-24
+
+### Added
+
+- `classes/local/report/rows_table.php`: a `flexible_table` for rows prepared in PHP, sorted by raw values
+  (numbers as numbers, text with `core_collator`).
+- `report::book_totals()`, `message::recipients()`, and a `$sort` argument on `reader::search_books()` and
+  `reader::search_catalogue()`.
+
+### Changed
+
+- Seven lists now have sortable column headings: a student's reading records, messages, flagged attempts, the
+  report by book, reading goals, the course's list of activities, and the book search results. The search sorts
+  in its query, so the order covers every match, not only the first ones listed. Leaving the goals page with
+  unsaved goals asks first.
+- The recipient menu on the messages page is a searchable autocomplete, and a recipient must be chosen: "Everyone"
+  is no longer chosen from the start.
+- `sebmethod_config` reads "Moodle Reader's recommended settings (no template needed)", and its help says what the
+  settings do. The configuration, and so its Config Key, is unchanged.
+
+### Fixed
+
+- `connprivacy` and the README understated what mreader.org receives about a student: it also gets the session
+  language, a reference for each attempt, the answers, the time taken and the survey answers. The privacy
+  metadata no longer calls the attempt reference random: it holds the attempt's number on this site.
+- The connection request form lists every site detail it sends; `siteproof_url` was missing.
+- The report by book counted students outside a teacher's groups in separate groups mode. It now counts only the
+  people the teacher can see, and has the group menu.
+- The messages page offered only the first 250 students.
+- `sebactivity_help` and `bookedit_level_help` no longer point to pages that do not exist.
+- README: who manages the catalogue and the connection, which levels a teacher can set, which mod_reader
+  attempt-rate limits are imported, and when the import page has something to import.
+
 ## [0.1.6] - 2026-11-23
 
 ### Added

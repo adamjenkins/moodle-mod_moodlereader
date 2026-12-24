@@ -71,9 +71,10 @@ class connection_request_form extends \moodleform {
         }
 
         $rows = '';
-        foreach (['site_name', 'wwwroot', 'return_url', 'plugin_release', 'moodle_release'] as $key) {
+        // Everything the request sends about the site, so that nothing is sent that is not shown here.
+        foreach ($details as $key => $value) {
             $rows .= \html_writer::tag('dt', get_string('conndetail_' . $key, 'mod_moodlereader'), ['class' => 'col-sm-3']) .
-                \html_writer::tag('dd', s($details[$key]), ['class' => 'col-sm-9']);
+                \html_writer::tag('dd', s($value), ['class' => 'col-sm-9']);
         }
         $mform->addElement(
             'static',

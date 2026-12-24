@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use mod_moodlereader\local\reader;
+use mod_moodlereader\local\report\rows_table;
 
 $id = required_param('id', PARAM_INT);
 
@@ -94,23 +95,32 @@ if (!$students) {
 
 $overrides = $DB->get_records_menu('moodlereader_levels', ['readerid' => $instance->id], '', 'userid, goal');
 
-echo html_writer::start_tag('form', ['method' => 'post', 'action' => $pageurl]);
+// Sorting reloads the page: warn first when goals were typed but not saved.
+$PAGE->requires->js_call_amd('core_form/changechecker', 'watchFormById', ['mr-goals']);
+echo html_writer::start_tag('form', ['method' => 'post', 'action' => $pageurl, 'id' => 'mr-goals']);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'id', 'value' => $id]);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
 
-$table = new html_table();
-$table->head = [get_string('fullname'), get_string('goaloverride', 'mod_moodlereader')];
-$table->align = ['left', 'left'];
+$table = new rows_table('goals', $id, $pageurl, [
+    'fullname' => get_string('fullname'),
+    'goal' => get_string('goaloverride', 'mod_moodlereader'),
+], [], 'lastname');
+$rows = [];
 foreach ($students as $student) {
     $value = !empty($overrides[$student->id]) ? (int) $overrides[$student->id] : '';
     $input = html_writer::empty_tag('input', [
         'type' => 'number', 'min' => 0, 'name' => "goal[{$student->id}]", 'value' => $value,
         'class' => 'form-control d-inline-block', 'style' => 'width: 10rem;',
         'placeholder' => $defaultgoal,
+        'aria-label' => get_string('goaloverride', 'mod_moodlereader') . ': ' . fullname($student),
     ]);
-    $table->data[] = [fullname($student), $input];
+    $rows[] = [
+        'cells' => ['fullname' => fullname($student), 'goal' => $input],
+        // A student without a goal of their own has the activity's.
+        'sort' => rows_table::name_values($student) + ['goal' => $value === '' ? $defaultgoal : $value],
+    ];
 }
-echo html_writer::table($table);
+echo $table->rows_html($rows);
 
 echo html_writer::div(
     html_writer::tag('button', get_string('savechanges'), ['type' => 'submit', 'class' => 'btn btn-primary']) . ' ' .

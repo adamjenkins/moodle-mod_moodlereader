@@ -18,6 +18,7 @@ namespace mod_moodlereader;
 
 use mod_moodlereader\local\attempt_admin;
 use mod_moodlereader\local\reader;
+use mod_moodlereader\local\report\report;
 
 /**
  * Tests for the teacher actions of the student reports.
@@ -27,6 +28,7 @@ use mod_moodlereader\local\reader;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_moodlereader\local\attempt_admin::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_moodlereader\local\report\report::class)]
 final class attempt_admin_test extends \advanced_testcase {
     /**
      * Insert a finished attempt.
@@ -247,5 +249,41 @@ final class attempt_admin_test extends \advanced_testcase {
         $disabled = $gen->create_book(['name' => 'Off', 'hidden' => 1]);
         $this->expectException(\dml_missing_record_exception::class);
         attempt_admin::award_book(reader::from_instanceid($instance->id), [$student->id], $disabled->id);
+    }
+
+    /**
+     * The books report counts only the quizzes of students the teacher can see, in this activity.
+     *
+     * @return void
+     */
+    public function test_book_totals_respect_groups(): void {
+        [$course, $instance, $one, $teacher, $book] = $this->setup_activity(['groupmode' => SEPARATEGROUPS]);
+        $dg = $this->getDataGenerator();
+        $two = $dg->create_and_enrol($course, 'student');
+        $assistant = $dg->create_and_enrol($course, 'teacher');
+        $group1 = $dg->create_group(['courseid' => $course->id]);
+        $group2 = $dg->create_group(['courseid' => $course->id]);
+        groups_add_member($group1, $one);
+        groups_add_member($group1, $assistant);
+        groups_add_member($group2, $two);
+        $this->make_attempt($instance->id, $one->id, $book->id, 1);
+        $this->make_attempt($instance->id, $two->id, $book->id, 0);
+        $other = $dg->get_plugin_generator('mod_moodlereader')->create_instance(['course' => $course->id]);
+        $this->make_attempt($other->id, $one->id, $book->id, 1);
+        $reader = reader::from_instanceid($instance->id);
+
+        $totals = function (int $groupid) use ($reader, $book): array {
+            $row = report::book_totals($reader, 0, $groupid)[$book->id];
+            return [(int) $row->attempts, (int) $row->passes];
+        };
+        // A teacher of group 1 only.
+        $this->setUser($assistant);
+        $this->assertSame([1, 1], $totals(0));
+        // A teacher with access to all groups: everyone, or the group chosen.
+        $this->setUser($teacher);
+        $this->assertSame([2, 1], $totals(0));
+        $this->assertSame([1, 0], $totals((int) $group2->id));
+        // Nothing finished since tomorrow.
+        $this->assertSame([], report::book_totals($reader, time() + DAYSECS, 0));
     }
 }

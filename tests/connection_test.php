@@ -264,4 +264,23 @@ final class connection_test extends \advanced_testcase {
         set_config('v2secret', self::SECRET, 'mod_moodlereader');
         set_config('v2state', 'pending', 'mod_moodlereader');
     }
+
+    /**
+     * The request form shows every detail about the site that the request sends.
+     *
+     * @return void
+     */
+    public function test_request_form_shows_everything_sent(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/mod/moodlereader/admin/connection.php');
+        $details = connection::site_details();
+        $form = new \mod_moodlereader\form\connection_request_form(null, ['details' => $details, 'haslegacy' => false]);
+        $html = $form->render();
+        foreach ($details as $key => $value) {
+            $this->assertStringContainsString('>' . s($value) . '</dd>', $html, $key);
+        }
+        $this->assertStringNotContainsString('[[', $html);
+    }
 }

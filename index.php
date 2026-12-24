@@ -44,13 +44,20 @@ if (!$instances = get_all_instances_in_course('moodlereader', $course)) {
     );
 }
 
-$table = new html_table();
-$table->head = [get_string('name'), get_string('goal', 'mod_moodlereader')];
+// In course order until a heading is clicked.
+$table = new \mod_moodlereader\local\report\rows_table('activities', $id, $PAGE->url, [
+    'name' => get_string('name'),
+    'goal' => get_string('goal', 'mod_moodlereader'),
+]);
+$rows = [];
 foreach ($instances as $instance) {
     $url = new moodle_url('/mod/moodlereader/view.php', ['id' => $instance->coursemodule]);
     $name = html_writer::link($url, format_string($instance->name), $instance->visible ? [] : ['class' => 'dimmed']);
-    $table->data[] = [$name, s(number_format((int) $instance->goal))];
+    $rows[] = [
+        'cells' => ['name' => $name, 'goal' => s(number_format((int) $instance->goal))],
+        'sort' => ['name' => format_string($instance->name), 'goal' => (int) $instance->goal],
+    ];
 }
-echo html_writer::table($table);
+echo $table->rows_html($rows);
 
 echo $OUTPUT->footer();

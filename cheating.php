@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 
 use mod_moodlereader\local\reader;
 use mod_moodlereader\local\cheatdetector;
+use mod_moodlereader\local\report\rows_table;
 
 $id = required_param('id', PARAM_INT);
 $scan = optional_param('scan', 0, PARAM_BOOL);
@@ -111,12 +112,16 @@ $visibleothers = $groupslimited
     ? \mod_moodlereader\local\attempt_admin::visible_userids($reader, array_column($rows, 'otheruserid')) : [];
 
 if ($rows) {
-    $table = new html_table();
-    $table->head = [
-        get_string('fullname'), get_string('book', 'mod_moodlereader'),
-        get_string('cheatreason', 'mod_moodlereader'), get_string('ipaddress', 'mod_moodlereader'),
-        get_string('date'), get_string('cheated', 'mod_moodlereader'), '',
-    ];
+    $table = new rows_table('cheating', $id, $pageurl, [
+        'fullname' => get_string('fullname'),
+        'book' => get_string('book', 'mod_moodlereader'),
+        'reason' => get_string('cheatreason', 'mod_moodlereader'),
+        'ip' => get_string('ipaddress', 'mod_moodlereader'),
+        'timefinish' => get_string('date'),
+        'cheated' => get_string('cheated', 'mod_moodlereader'),
+        'actions' => '',
+    ], ['actions'], 'timefinish', SORT_DESC);
+    $tablerows = [];
     foreach ($rows as $r) {
         $user = (object) ['id' => $r->userid];
         username_load_fields_from_object($user, $r, null, \core_user\fields::get_name_fields());
@@ -140,14 +145,26 @@ if ($rows) {
             get_string($toggle[1], 'mod_moodlereader'),
             'post'
         );
-        $table->data[] = [
-            fullname($user), format_string($r->bookname), s($reason), s($r->ip),
-            userdate($r->timefinish),
-            $r->cheated ? get_string('yes') : get_string('no'),
-            $action,
+        $tablerows[] = [
+            'cells' => [
+                'fullname' => fullname($user),
+                'book' => format_string($r->bookname),
+                'reason' => s($reason),
+                'ip' => s($r->ip),
+                'timefinish' => userdate($r->timefinish),
+                'cheated' => $r->cheated ? get_string('yes') : get_string('no'),
+                'actions' => $action,
+            ],
+            'sort' => rows_table::name_values($user) + [
+                'book' => $r->bookname,
+                'reason' => $reason,
+                'ip' => (string) $r->ip,
+                'timefinish' => (int) $r->timefinish,
+                'cheated' => (int) $r->cheated,
+            ],
         ];
     }
-    echo html_writer::table($table);
+    echo $table->rows_html($tablerows);
 } else {
     echo $OUTPUT->notification(get_string('nocheatingfound', 'mod_moodlereader'), 'info');
 }

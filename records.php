@@ -25,6 +25,8 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_moodlereader\local\reader;
+use mod_moodlereader\local\report\report;
+use mod_moodlereader\local\report\rows_table;
 
 $id = required_param('id', PARAM_INT);
 $userid = optional_param('userid', 0, PARAM_INT);
@@ -73,27 +75,37 @@ $attempts = $DB->get_records_sql(
 );
 
 if ($attempts) {
-    $table = new html_table();
-    $table->head = [
-        get_string('book', 'mod_moodlereader'),
-        get_string('publisher', 'mod_moodlereader'),
-        get_string('words', 'mod_moodlereader'),
-        get_string('score', 'mod_moodlereader'),
-        get_string('result', 'mod_moodlereader'),
-        get_string('date'),
-    ];
+    $table = new rows_table('records', $id, $PAGE->url, [
+        'book' => get_string('book', 'mod_moodlereader'),
+        'publisher' => get_string('publisher', 'mod_moodlereader'),
+        'words' => get_string('words', 'mod_moodlereader'),
+        'score' => get_string('score', 'mod_moodlereader'),
+        'result' => get_string('result', 'mod_moodlereader'),
+        'timefinish' => get_string('date'),
+    ], [], 'timefinish', SORT_DESC);
+    $rows = [];
     foreach ($attempts as $a) {
-        $result = \mod_moodlereader\local\report\report::result_label($a, false);
-        $table->data[] = [
-            s($a->bookname),
-            s($a->publisher),
-            s(number_format((int) $a->words)),
-            $a->credit ? '-' : s(round((float) $a->percentgrade)) . '%',
-            $result,
-            $a->timefinish ? userdate($a->timefinish) : '-',
+        $rows[] = [
+            'cells' => [
+                'book' => s($a->bookname),
+                'publisher' => s($a->publisher),
+                'words' => s(number_format((int) $a->words)),
+                'score' => $a->credit ? '-' : s(round((float) $a->percentgrade)) . '%',
+                'result' => report::result_label($a, false),
+                'timefinish' => $a->timefinish ? userdate($a->timefinish) : '-',
+            ],
+            'sort' => [
+                'book' => $a->bookname,
+                'publisher' => $a->publisher,
+                'words' => (int) $a->words,
+                // Awarded credit has no score: below every quiz.
+                'score' => $a->credit ? -1.0 : (float) $a->percentgrade,
+                'result' => report::result_label($a, true),
+                'timefinish' => (int) $a->timefinish,
+            ],
         ];
     }
-    echo html_writer::table($table);
+    echo $table->rows_html($rows);
 } else {
     echo $output->notification(get_string('norecordsyet', 'mod_moodlereader'), 'info');
 }

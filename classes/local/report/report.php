@@ -18,6 +18,7 @@ namespace mod_moodlereader\local\report;
 
 use html_writer;
 use mod_moodlereader\local\attempt_admin;
+use mod_moodlereader\local\reader;
 
 /**
  * Helpers shared by the student reports.
@@ -53,6 +54,29 @@ class report {
                       GROUP BY a.userid, a.bookid) perbook
               GROUP BY perbook.userid";
         return [$sql, ["{$prefix}readerid" => $instance->id, "{$prefix}since" => $since]];
+    }
+
+    /**
+     * Each book's finished quizzes and passes in an activity, among the people the current user may see.
+     *
+     * @param reader $reader
+     * @param int $since Count quizzes finished from this time.
+     * @param int $groupid A group chosen in the report, or 0 for everyone the user may see.
+     * @return \stdClass[] id, name, publisher, attempts and passes, keyed by book id, most quizzes first.
+     */
+    public static function book_totals(reader $reader, int $since, int $groupid): array {
+        global $DB;
+        [$usql, $uparams] = attempt_admin::students_sql($reader, $groupid);
+        $sql = "SELECT b.id, b.name, b.publisher,
+                       COUNT(a.id) AS attempts,
+                       SUM(CASE WHEN a.passed = 1 AND a.cheated = 0 THEN 1 ELSE 0 END) AS passes
+                  FROM {moodlereader_attempts} a
+                  JOIN {moodlereader_books} b ON b.id = a.bookid
+                 WHERE a.readerid = :readerid AND a.deleted = 0 AND a.credit = 0 AND a.state = 'finished'
+                       AND a.timefinish >= :since AND a.userid IN ($usql)
+              GROUP BY b.id, b.name, b.publisher
+              ORDER BY attempts DESC, b.name, b.id";
+        return $DB->get_records_sql($sql, ['readerid' => $reader->get_instance()->id, 'since' => $since] + $uparams);
     }
 
     /**

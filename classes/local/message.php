@@ -55,6 +55,34 @@ class message {
     }
 
     /**
+     * Whom the current teacher can write to: each student they can see (their own groups in separate-groups
+     * mode), after "everyone" for a teacher who can see every student.
+     *
+     * @param reader $reader
+     * @return string[] User id (0 for everyone) => name.
+     */
+    public static function recipients(reader $reader): array {
+        global $DB;
+        $recipients = [];
+        if (
+            groups_get_activity_groupmode($reader->get_cm()) != SEPARATEGROUPS
+                || has_capability('moodle/site:accessallgroups', $reader->get_context())
+        ) {
+            $recipients[0] = get_string('everyone', 'mod_moodlereader');
+        }
+        [$esql, $eparams] = attempt_admin::students_sql($reader, 0);
+        $names = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
+        $students = $DB->get_records_sql(
+            "SELECT u.id, $names FROM {user} u WHERE u.id IN ($esql) ORDER BY u.lastname, u.firstname, u.id",
+            $eparams
+        );
+        foreach ($students as $student) {
+            $recipients[$student->id] = fullname($student);
+        }
+        return $recipients;
+    }
+
+    /**
      * Create a message.
      *
      * @param int $readerid

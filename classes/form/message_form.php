@@ -16,6 +16,10 @@
 
 namespace mod_moodlereader\form;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once($CFG->libdir . '/formslib.php');
+
 /**
  * Compose a teacher-to-student message.
  *
@@ -36,7 +40,15 @@ class message_form extends \moodleform {
         $mform->addElement('hidden', 'id', $this->_customdata['cmid']);
         $mform->setType('id', PARAM_INT);
 
-        $mform->addElement('select', 'target', get_string('messagetarget', 'mod_moodlereader'), $recipients);
+        // Type to find a student in a long list. Option texts are printed as they are, so names get s(). Nobody is
+        // chosen at first: a name typed but not picked must not send the message to everyone.
+        $mform->addElement(
+            'autocomplete',
+            'target',
+            get_string('messagetarget', 'mod_moodlereader'),
+            ['' => get_string('choosedots')] + array_map('s', $recipients)
+        );
+        $mform->addRule('target', null, 'required');
 
         $mform->addElement(
             'editor',
